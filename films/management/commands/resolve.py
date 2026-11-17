@@ -2,7 +2,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from films import resolver
-from films.models import Credit, Film, Genre, Person
+from films.models import Country, Credit, Film, Genre, Person
 
 
 class Command(BaseCommand):
@@ -109,12 +109,13 @@ class Command(BaseCommand):
         """Fill empty fields only; the resolver never wins over the owner's
         own edits."""
         film.tmdb_id = data.tmdb_id
-        for attr in ("original_title", "imdb_id", "poster_url", "country"):
+        for attr in ("original_title", "imdb_id", "poster_url"):
             if not getattr(film, attr) and getattr(data, attr):
                 setattr(film, attr, getattr(data, attr))
         if film.runtime is None and data.runtime:
             film.runtime = data.runtime
         film.save()
+        Country.fill(film, data.countries)
 
         if not film.genres.exists() and data.genre_slugs:
             film.genres.set(Genre.objects.filter(slug__in=data.genre_slugs))

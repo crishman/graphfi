@@ -30,10 +30,12 @@
   </div>
   {% if year %}<input type="hidden" name="year" value="{{ year }}">{% endif %}
   {% if decade %}<input type="hidden" name="decade" value="{{ decade }}">{% endif %}
+  {% if country %}<input type="hidden" name="country" value="{{ country }}">{% endif %}
   <button type="submit">Filter</button>
   <a class="btn secondary" href="/series/" style="background:var(--rule);color:var(--text);text-decoration:none">Reset</a>
 </form>
 
+{% if country %}<p class="hint">Filtered to one country. <a href="/series/">all series</a></p>{% endif %}
 {% if year %}<p class="hint">With a season aired in {{ year }}. <a href="/series/">all series</a></p>{% endif %}
 {% if decade %}<p class="hint">With a season aired in the {{ decade }}s. <a href="/series/?genre={{ genre }}">drop decade</a></p>{% endif %}
 

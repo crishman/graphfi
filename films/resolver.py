@@ -85,7 +85,7 @@ class FilmData:
     imdb_id: str = ""
     poster_url: str = ""
     runtime: int | None = None
-    country: str = ""
+    countries: list = field(default_factory=list)  # (ISO code, name) pairs
     genre_slugs: list = field(default_factory=list)
     credits: list = field(default_factory=list)
 
@@ -110,7 +110,7 @@ class SeriesData:
     imdb_id: str = ""
     wikidata_id: str = ""
     poster_url: str = ""
-    country: str = ""
+    countries: list = field(default_factory=list)  # (ISO code, name) pairs
     genre_slugs: list = field(default_factory=list)
     seasons: list = field(default_factory=list)
     creators: list = field(default_factory=list)
@@ -161,12 +161,22 @@ def _genre_slugs(genres, mapping):
     return slugs[:MAX_GENRES_PER_FILM]
 
 
+def _countries(payload):
+    """Every production country TMDB lists, in its order, as
+    (ISO 3166-1 code, name) pairs; nameless entries are dropped."""
+    pairs = []
+    for country in payload.get("production_countries") or []:
+        name = (country.get("name") or "").strip()
+        if name:
+            pairs.append(((country.get("iso_3166_1") or "").strip().upper(), name))
+    return pairs
+
+
 def film_from_payload(payload):
     """Builds FilmData from a /movie/{id}?append_to_response=credits
     payload. Pure function — the network-free part, tested separately."""
     genre_slugs = _genre_slugs(payload.get("genres", []), TMDB_GENRE_MAP)
 
-    countries = payload.get("production_countries") or []
     poster_path = payload.get("poster_path")
 
     credits = []
@@ -194,7 +204,7 @@ def film_from_payload(payload):
         imdb_id=payload.get("imdb_id") or "",
         poster_url=f"{TMDB_IMAGES}/w342{poster_path}" if poster_path else "",
         runtime=payload.get("runtime") or None,
-        country=countries[0].get("name", "") if countries else "",
+        countries=_countries(payload),
         genre_slugs=genre_slugs,
         credits=credits,
     )
@@ -234,7 +244,6 @@ def series_from_payload(payload):
     """Builds SeriesData from a /tv/{id}?append_to_response=external_ids
     payload. Season 0 is TMDB's "Specials" — a grab bag with meaningless
     dates — and is left out. Pure function, tested separately."""
-    countries = payload.get("production_countries") or []
     poster_path = payload.get("poster_path")
     external = payload.get("external_ids") or {}
     seasons = []
@@ -260,7 +269,7 @@ def series_from_payload(payload):
         imdb_id=external.get("imdb_id") or "",
         wikidata_id=external.get("wikidata_id") or "",
         poster_url=f"{TMDB_IMAGES}/w342{poster_path}" if poster_path else "",
-        country=countries[0].get("name", "") if countries else "",
+        countries=_countries(payload),
         genre_slugs=_genre_slugs(payload.get("genres", []), TMDB_TV_GENRE_MAP),
         seasons=seasons,
         creators=[_person_from_tmdb(member) for member in payload.get("created_by", [])],

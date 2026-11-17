@@ -25,7 +25,10 @@
       <dt>Original title</dt><dd>{{ series.original_title }}</dd>
       {% endif %}
       {% if series.tv_type %}<dt>Type</dt><dd>{{ series.tv_type }}</dd>{% endif %}
-      {% if series.country %}<dt>Country</dt><dd>{{ series.country }}</dd>{% endif %}
+      {% with countries=series.countries.all %}{% if countries %}
+      <dt>{% if countries|length > 1 %}Countries{% else %}Country{% endif %}</dt>
+      <dd>{% for c in countries %}<a href="/series/?country={{ c.pk }}">{{ c.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</dd>
+      {% endif %}{% endwith %}
       {% if series.genres.all %}
       <dt>Genres</dt>
       <dd>{% for g in series.genres.all %}<a href="/series/?genre={{ g.slug }}">{{ g.label }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</dd>

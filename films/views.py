@@ -9,7 +9,7 @@ from django.utils import timezone
 from django.utils.safestring import mark_safe
 
 from . import bulk, charts, stats
-from .models import Credit, Film, Genre, Person, Season, Series
+from .models import Country, Credit, Film, Genre, Person, Season, Series
 
 SORTS = {
     "-year": ["-year", "title"],
@@ -90,6 +90,9 @@ def film_list(request):
     genre = request.GET.get("genre", "").strip()
     if genre:
         films = films.filter(genres__slug=genre)
+    country = request.GET.get("country", "").strip()
+    if country.isdigit():
+        films = films.filter(countries__pk=int(country))
     if request.GET.get("unrated"):
         films = films.filter(rating__isnull=True)
     sort = request.GET.get("sort", "-year")
@@ -101,6 +104,8 @@ def film_list(request):
     context = {
         "page": page,
         "genres": Genre.objects.all(),
+        "countries": Country.objects.filter(films__isnull=False).distinct(),
+        "country": country,
         "q": q,
         "year": year,
         "decade": decade,
@@ -123,7 +128,7 @@ def _rating_buttons():
 
 
 def film_detail(request, pk):
-    film = get_object_or_404(Film.objects.prefetch_related("genres"), pk=pk)
+    film = get_object_or_404(Film.objects.prefetch_related("genres", "countries"), pk=pk)
     context = {
         "film": film,
         "credit_blocks": stats.film_credits(film),
@@ -189,6 +194,9 @@ def series_list(request):
     genre = request.GET.get("genre", "").strip()
     if genre:
         series = series.filter(genres__slug=genre)
+    country = request.GET.get("country", "").strip()
+    if country.isdigit():
+        series = series.filter(countries__pk=int(country))
     # Year and decade select by a season's air year, through a subquery so
     # the season averages below still cover every season.
     year = request.GET.get("year", "").strip()
@@ -209,12 +217,17 @@ def series_list(request):
         "series_list": series,
         "genres": Genre.objects.all(),
         "q": q, "genre": genre, "year": year, "decade": decade, "sort": sort,
+        "country": country,
     }
     return render(request, "films/series_list.html", context)
 
 
+def countries(request):
+    return render(request, "films/countries.html", {"countries": stats.country_table()})
+
+
 def series_detail(request, pk):
-    series = get_object_or_404(Series.objects.prefetch_related("genres"), pk=pk)
+    series = get_object_or_404(Series.objects.prefetch_related("genres", "countries"), pk=pk)
     rating = stats.series_rating(series)
     context = {
         "series": series,

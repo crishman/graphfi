@@ -48,7 +48,7 @@ class FilmFromPayloadTests(SimpleTestCase):
         self.assertEqual(data.year, 1927)
         self.assertEqual(data.imdb_id, "tt0017136")
         self.assertEqual(data.runtime, 149)
-        self.assertEqual(data.country, "Germany")
+        self.assertEqual(data.countries, [("DE", "Germany")])
         self.assertEqual(data.poster_url, "https://image.tmdb.org/t/p/w342/poster.jpg")
 
     def test_genres_mapped_capped_and_unmapped_skipped(self):
@@ -91,9 +91,20 @@ class FilmFromPayloadTests(SimpleTestCase):
         })
         self.assertEqual(data.year, None)
         self.assertEqual(data.poster_url, "")
-        self.assertEqual(data.country, "")
+        self.assertEqual(data.countries, [])
         self.assertEqual(data.credits, [])
         self.assertEqual(data.genre_slugs, [])
+
+    def test_every_production_country_kept_in_order(self):
+        payload = tmdb_payload()
+        payload["production_countries"] = [
+            {"iso_3166_1": "us", "name": "United States of America"},
+            {"iso_3166_1": "GB", "name": "United Kingdom"},
+            {"iso_3166_1": "XX", "name": ""},
+        ]
+        data = resolver.film_from_payload(payload)
+        self.assertEqual(data.countries,
+                         [("US", "United States of America"), ("GB", "United Kingdom")])
 
 
 class WikidataParseTests(SimpleTestCase):

@@ -4,7 +4,7 @@ from django.db import transaction
 
 from films import resolver
 from films.management.commands import resolve
-from films.models import Genre, Season, SeasonCredit, Series
+from films.models import Country, Genre, Season, SeasonCredit, Series
 
 
 def _failure(exc):
@@ -122,13 +122,14 @@ class Command(resolve.Command):
                                            tmdb_id__isnull=True).first()
                   or Series(title=data.title, first_year=data.first_year))
         series.tmdb_id = data.tmdb_id
-        for attr in ("original_title", "imdb_id", "wikidata_id", "tv_type", "poster_url", "country"):
+        for attr in ("original_title", "imdb_id", "wikidata_id", "tv_type", "poster_url"):
             if not getattr(series, attr) and getattr(data, attr):
                 setattr(series, attr, getattr(data, attr))
         # A running series keeps airing, so the last year may move forward.
         if data.last_year and (series.last_year is None or data.last_year > series.last_year):
             series.last_year = data.last_year
         series.save()
+        Country.fill(series, data.countries)
         if not series.genres.exists() and data.genre_slugs:
             series.genres.set(Genre.objects.filter(slug__in=data.genre_slugs))
         return series

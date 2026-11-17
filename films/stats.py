@@ -8,7 +8,7 @@ ORM, so everything a chart needs must be computed here.
 from django.conf import settings
 from django.db.models import Avg, Count, Max, Min, Q
 
-from .models import Credit, Film, Person, Season, SeasonCredit, Series
+from .models import Country, Credit, Film, Person, Season, SeasonCredit, Series
 
 # Display order for role blocks and tables.
 ROLE_ORDER = [
@@ -160,6 +160,27 @@ def genre_averages():
         {"slug": row["genres__slug"], "label": row["genres__label"],
          "count": row["count"], "avg": row["avg"]}
         for row in rows
+    ]
+
+
+def country_table():
+    """Every country with its films, rated films, their average and its
+    series, most films first. Films and series are counted in two queries:
+    joining both into one would multiply the rows the average is taken
+    over."""
+    series_counts = dict(
+        Country.objects.annotate(n=Count("series", distinct=True)).values_list("pk", "n")
+    )
+    rows = Country.objects.annotate(
+        film_count=Count("films", distinct=True),
+        rated_count=Count("films", filter=Q(films__rating__isnull=False), distinct=True),
+        avg=Avg("films__rating"),
+    ).order_by("-film_count", "name")
+    return [
+        {"pk": c.pk, "name": c.name, "iso_code": c.iso_code,
+         "film_count": c.film_count, "rated_count": c.rated_count, "avg": c.avg,
+         "series_count": series_counts.get(c.pk, 0)}
+        for c in rows
     ]
 
 

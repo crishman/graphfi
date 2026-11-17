@@ -6,7 +6,7 @@ from django.test import TestCase, override_settings
 
 from films import resolver
 from films.management.commands.resolve import Command
-from films.models import Credit, Film, Genre, Person
+from films.models import Country, Credit, Film, Genre, Person
 from tests.unit.test_resolver import tmdb_payload
 
 
@@ -38,7 +38,9 @@ class ResolveCommandTests(TestCase):
         self.assertEqual(self.film.tmdb_id, 19)
         self.assertEqual(self.film.imdb_id, "tt0017136")
         self.assertEqual(self.film.runtime, 149)
-        self.assertEqual(self.film.country, "Germany")
+        self.assertEqual(
+            list(self.film.countries.values_list("iso_code", "name")), [("DE", "Germany")]
+        )
         self.assertEqual(
             sorted(self.film.genres.values_list("slug", flat=True)),
             ["drama", "scifi", "thriller"],
@@ -46,16 +48,26 @@ class ResolveCommandTests(TestCase):
         self.assertEqual(self.film.credits.count(), 16)
 
     def test_never_overwrites_owner_edits(self):
-        self.film.country = "Weimar Republic"
-        self.film.save()
+        self.film.countries.set([Country.lookup("Weimar Republic")])
         self.film.genres.set(Genre.objects.filter(slug="scifi"))
         self.resolve()
         self.film.refresh_from_db()
         self.assertEqual(self.film.rating, 9)
-        self.assertEqual(self.film.country, "Weimar Republic")
+        self.assertEqual(
+            list(self.film.countries.values_list("name", flat=True)), ["Weimar Republic"]
+        )
         self.assertEqual(
             list(self.film.genres.values_list("slug", flat=True)), ["scifi"]
         )
+
+    def test_migrated_country_learns_code_and_keeps_one_row(self):
+        # A film carried over from the old text field has the country by
+        # name only; the resolve adds the code, not a second Germany.
+        self.film.countries.set([Country.lookup("Germany")])
+        self.resolve()
+        self.assertEqual(Country.objects.count(), 1)
+        self.assertEqual(Country.objects.get().iso_code, "DE")
+        self.assertEqual(self.film.countries.count(), 1)
 
     def test_force_rerun_creates_no_duplicates(self):
         self.resolve()

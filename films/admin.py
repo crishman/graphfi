@@ -2,7 +2,7 @@ from django import forms
 from django.contrib import admin
 
 from .genres import MAX_GENRES_PER_FILM
-from .models import Credit, Film, Genre, Person, Season, SeasonCredit, Series
+from .models import Country, Credit, Film, Genre, Person, Season, SeasonCredit, Series
 
 
 class CreditInline(admin.TabularInline):
@@ -34,9 +34,9 @@ class FilmAdmin(admin.ModelAdmin):
     # Rating and watch date are editable right in the list: a batch of
     # ratings gets entered without opening a single film page.
     list_editable = ["rating", "watched_at"]
-    list_filter = ["rating", "genres", "year"]
+    list_filter = ["rating", "genres", "countries", "year"]
     search_fields = ["title", "original_title"]
-    filter_horizontal = ["genres"]
+    filter_horizontal = ["genres", "countries"]
     date_hierarchy = "watched_at"
     list_per_page = 100
 
@@ -83,7 +83,14 @@ class SeriesAdmin(admin.ModelAdmin):
     inlines = [SeasonInline]
     list_display = ["title", "first_year", "last_year", "tv_type", "tmdb_id"]
     search_fields = ["title", "original_title"]
-    filter_horizontal = ["genres"]
+    list_filter = ["countries"]
+    filter_horizontal = ["genres", "countries"]
+
+
+@admin.register(Country)
+class CountryAdmin(admin.ModelAdmin):
+    list_display = ["name", "iso_code"]
+    search_fields = ["name", "iso_code"]
 
 
 @admin.register(Season)

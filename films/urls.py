@@ -12,5 +12,6 @@ urlpatterns = [
     path("season/<int:pk>/rate/", views.rate_season, name="rate_season"),
     path("people/", views.people, name="people"),
     path("person/<int:pk>/", views.person_detail, name="person_detail"),
+    path("countries/", views.countries, name="countries"),
     path("add/", views.bulk_add, name="bulk_add"),
 ]

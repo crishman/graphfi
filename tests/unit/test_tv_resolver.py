@@ -66,7 +66,7 @@ class SeriesFromPayloadTests(SimpleTestCase):
                          (1920, "Twin Peaks", 1990, 2017))
         self.assertEqual(data.tv_type, "Scripted")
         self.assertEqual((data.imdb_id, data.wikidata_id), ("tt0098936", "Q2085"))
-        self.assertEqual(data.country, "United States of America")
+        self.assertEqual(data.countries, [("US", "United States of America")])
         self.assertEqual(data.poster_url, "https://image.tmdb.org/t/p/w342/tp.jpg")
 
     def test_tv_genres_mapped_capped_and_unmapped_skipped(self):

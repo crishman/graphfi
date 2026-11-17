@@ -19,6 +19,64 @@ class Genre(models.Model):
         return self.label
 
 
+class Country(models.Model):
+    """A production country. The name is what TMDB calls it ("United
+    States of America", "Soviet Union"); the code is TMDB's ISO 3166-1
+    alpha-2, empty for countries typed in by hand until a resolver run
+    brings it."""
+
+    name = models.CharField("name", max_length=100, unique=True)
+    iso_code = models.CharField("ISO 3166-1 code", max_length=2, blank=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["iso_code"], condition=~models.Q(iso_code=""),
+                name="unique_country_iso_code",
+            ),
+        ]
+        verbose_name = "country"
+        verbose_name_plural = "countries"
+
+    def __str__(self):
+        return self.name
+
+    @classmethod
+    def lookup(cls, name, iso_code=""):
+        """The one country for this name and code, created if new. A code
+        wins over a name; a known name without a code learns it here."""
+        name, iso_code = name.strip(), iso_code.strip().upper()
+        country = None
+        if iso_code:
+            country = cls.objects.filter(iso_code=iso_code).first()
+        if country is None and name:
+            country = cls.objects.filter(name__iexact=name).first()
+        if country is None:
+            if not name:
+                raise ValueError("A country needs a name.")
+            return cls.objects.create(name=name, iso_code=iso_code)
+        if iso_code and not country.iso_code:
+            country.iso_code = iso_code
+            country.save(update_fields=["iso_code"])
+        return country
+
+    @classmethod
+    def fill(cls, item, pairs):
+        """Give a film or series the countries TMDB lists, as (code, name)
+        pairs. The resolver never wins over the owner: if the item already
+        carries a country TMDB does not list, nothing is touched. Otherwise
+        the missing ones are added — so a film migrated with only its first
+        country gets the co-producers on the next resolve."""
+        if not pairs:
+            return
+        wanted = [cls.lookup(name, code) for code, name in pairs]
+        have = set(item.countries.values_list("pk", flat=True))
+        if have - {c.pk for c in wanted}:
+            return
+        item.countries.add(*[c for c in wanted if c.pk not in have])
+
+
 class Person(models.Model):
     # TMDB's own codes, so the resolver stores what it gets unchanged.
     # TMDB's 0, "not set", is kept as empty.
@@ -59,7 +117,8 @@ class Film(models.Model):
     # A link to the TMDB CDN, never a downloaded file — licensing requirement.
     poster_url = models.URLField("poster URL", blank=True)
     runtime = models.PositiveIntegerField("runtime, min", null=True, blank=True)
-    country = models.CharField("country", max_length=100, blank=True)
+    countries = models.ManyToManyField(Country, verbose_name="countries", blank=True,
+                                       related_name="films")
     rating = models.PositiveSmallIntegerField(
         "rating",
         null=True,
@@ -142,7 +201,8 @@ class Series(models.Model):
                                help_text="Scripted, Miniseries, … as TMDB has it.")
     # A link to the TMDB CDN, never a downloaded file — licensing requirement.
     poster_url = models.URLField("poster URL", blank=True)
-    country = models.CharField("country", max_length=100, blank=True)
+    countries = models.ManyToManyField(Country, verbose_name="countries", blank=True,
+                                       related_name="series")
     note = models.TextField("note", blank=True)
     genres = models.ManyToManyField(Genre, verbose_name="genres", blank=True, related_name="series")
 

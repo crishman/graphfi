@@ -24,6 +24,15 @@
     </select>
   </div>
   <div class="field">
+    <label for="f-country">Country</label>
+    <select id="f-country" name="country">
+      <option value="">— any —</option>
+      {% for c in countries %}
+      <option value="{{ c.pk }}" {% if c.pk|stringformat:"s" == country %}selected{% endif %}>{{ c.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="field">
     <label for="f-sort">Sort</label>
     <select id="f-sort" name="sort">
       <option value="-year" {% if sort == "-year" %}selected{% endif %}>year ↓</option>
