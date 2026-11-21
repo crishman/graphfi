@@ -129,8 +129,14 @@ def _tmdb_get(path, api_key, **params):
         )
         response.raise_for_status()
         return response.json()
+    except requests.HTTPError as exc:
+        # The request URL carries the API key, and requests puts the URL
+        # into its messages, so neither the message nor the chained
+        # exception may travel: say what failed, from the path and status.
+        status = exc.response.status_code if exc.response is not None else "?"
+        raise ResolverError(f"TMDB request failed: HTTP {status} for {path}") from None
     except requests.RequestException as exc:
-        raise ResolverError(f"TMDB request failed: {exc}") from exc
+        raise ResolverError(f"TMDB request failed: {type(exc).__name__} for {path}") from None
 
 
 def _release_year(release_date):

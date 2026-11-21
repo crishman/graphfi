@@ -151,3 +151,35 @@ class GuardTests(SimpleTestCase):
         self.assertIn('"tt0017136"', query)
         for prop in ("P57", "P344", "P86", "P58"):
             self.assertIn(f"wdt:{prop}", query)
+
+
+class TmdbErrorTextTests(SimpleTestCase):
+    """A failed request must not echo the API key: requests puts the full
+    URL, query string and all, into its exception messages."""
+
+    def assert_no_key(self, raised):
+        from unittest import mock
+        with mock.patch.object(resolver.requests, "get", side_effect=raised):
+            with self.assertRaises(resolver.ResolverError) as ctx:
+                resolver.fetch_movie(19, "SECRETKEY123")
+        self.assertNotIn("SECRETKEY123", str(ctx.exception))
+        self.assertIn("/movie/19", str(ctx.exception))
+        self.assertIsNone(ctx.exception.__cause__)
+        self.assertTrue(ctx.exception.__suppress_context__)
+
+    def test_connection_error(self):
+        self.assert_no_key(resolver.requests.ConnectionError(
+            "Max retries exceeded with url: /3/movie/19?api_key=SECRETKEY123"))
+
+    def test_http_error(self):
+        from unittest import mock
+        response = mock.Mock(status_code=401)
+        response.raise_for_status.side_effect = resolver.requests.HTTPError(
+            "401 Client Error for url: https://api.themoviedb.org/3/movie/19?api_key=SECRETKEY123",
+            response=response)
+        with mock.patch.object(resolver.requests, "get", return_value=response):
+            with self.assertRaises(resolver.ResolverError) as ctx:
+                resolver.fetch_movie(19, "SECRETKEY123")
+        self.assertNotIn("SECRETKEY123", str(ctx.exception))
+        self.assertIn("HTTP 401", str(ctx.exception))
+        self.assertTrue(ctx.exception.__suppress_context__)
