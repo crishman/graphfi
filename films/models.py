@@ -91,8 +91,16 @@ class Person(models.Model):
     wikidata_id = models.CharField("Wikidata id", max_length=32, blank=True)
     # A link to the TMDB CDN, never a downloaded file — licensing requirement.
     photo_url = models.URLField("photo URL", blank=True)
-    birth_year = models.IntegerField("birth year", null=True, blank=True)
-    death_year = models.IntegerField("death year", null=True, blank=True)
+    birth_date = models.DateField("birth date", null=True, blank=True)
+    death_date = models.DateField("death date", null=True, blank=True)
+    # TMDB's free text, kept as given: "Piqua, Kansas, USA".
+    birth_place = models.CharField("birthplace", max_length=300, blank=True)
+    # The country the birthplace ends with, when TMDB knows it as a country;
+    # empty for historical states ("Russian Empire") until set by hand.
+    birth_country = models.ForeignKey(
+        Country, verbose_name="birth country", null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="people_born",
+    )
     gender = models.PositiveSmallIntegerField(
         "gender", choices=Gender.choices, null=True, blank=True,
         help_text="From TMDB; empty = not recorded there.",
@@ -105,6 +113,13 @@ class Person(models.Model):
 
     def __str__(self):
         return self.name
+
+    @property
+    def age_at_death(self):
+        if not (self.birth_date and self.death_date):
+            return None
+        born, died = self.birth_date, self.death_date
+        return died.year - born.year - ((died.month, died.day) < (born.month, born.day))
 
 
 class Film(models.Model):

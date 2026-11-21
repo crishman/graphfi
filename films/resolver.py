@@ -8,8 +8,10 @@ Legal constraints baked in: images are never downloaded, only CDN URLs are
 passed along; metadata comes from the TMDB API and Wikidata only.
 """
 
+import re
 import time
 from dataclasses import dataclass, field
+from datetime import date
 
 import requests
 
@@ -36,6 +38,17 @@ CAST_LIMIT = 12
 # TMDB's "not set". Same values as Person.Gender.
 TMDB_GENDERS = {1, 2, 3}
 
+# Endings of TMDB birthplaces that are not TMDB country names but name one
+# without doubt. Historical states TMDB has no code for ("Russian Empire",
+# "Austria-Hungary", "German Empire") are deliberately absent: mapping them
+# onto a present-day country would put a birth somewhere it did not happen.
+PLACE_COUNTRY_ALIASES = {
+    "usa": "US", "u.s.a": "US", "us": "US", "u.s": "US", "united states": "US",
+    "uk": "GB", "u.k": "GB", "great britain": "GB", "england": "GB",
+    "scotland": "GB", "wales": "GB", "northern ireland": "GB",
+    "ussr": "SU", "u.s.s.r": "SU",
+}
+
 # Wikidata properties -> role slugs, for the post-TMDB fill-in.
 WIKIDATA_ROLES = {
     "P57": "dir",
@@ -57,6 +70,16 @@ class PersonData:
     wikidata_id: str = ""
     photo_url: str = ""
     gender: int | None = None
+
+
+@dataclass
+class PersonDetails:
+    """What TMDB's own page for a person adds to what a film's credits
+    carry: when and where they were born, and when they died."""
+    tmdb_id: int
+    birth_date: date | None = None
+    death_date: date | None = None
+    place_of_birth: str = ""
 
 
 @dataclass
@@ -231,6 +254,63 @@ def _person_from_tmdb(member):
 def fetch_movie(tmdb_id, api_key):
     payload = _tmdb_get(f"/movie/{tmdb_id}", api_key, append_to_response="credits")
     return film_from_payload(payload)
+
+
+def _date(value):
+    try:
+        return date.fromisoformat(value) if value else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _place(value):
+    """TMDB birthplaces are free text, with stray spaces (" Vienna, Austria")."""
+    parts = [part.strip() for part in (value or "").split(",")]
+    return ", ".join(part for part in parts if part)
+
+
+def person_from_payload(payload):
+    return PersonDetails(
+        tmdb_id=payload["id"],
+        birth_date=_date(payload.get("birthday")),
+        death_date=_date(payload.get("deathday")),
+        place_of_birth=_place(payload.get("place_of_birth")),
+    )
+
+
+def fetch_person(tmdb_id, api_key):
+    return person_from_payload(_tmdb_get(f"/person/{tmdb_id}", api_key))
+
+
+def fetch_country_names(api_key):
+    """TMDB's country list as {ISO code: English name} — the same names its
+    production countries use, so a birth country and a production country
+    meet in one Country row."""
+    payload = _tmdb_get("/configuration/countries", api_key)
+    return {c["iso_3166_1"]: c["english_name"] for c in payload
+            if c.get("iso_3166_1") and c.get("english_name")}
+
+
+def place_ending(place):
+    """The last part of a birthplace, without bracketed notes or a final
+    full stop: "Kiev, Russian Empire [now Ukraine]" -> "Russian Empire"."""
+    place = re.sub(r"[\[(].*?[\])]", "", place or "")
+    parts = [part.strip() for part in place.split(",") if part.strip()]
+    return parts[-1].rstrip(".").strip() if parts else ""
+
+
+def birth_country(place, country_names):
+    """(ISO code, TMDB name) for the country a birthplace ends with, or None
+    when the ending is not a country TMDB knows — a historical state, a
+    city given alone, a typo. Nothing is guessed."""
+    ending = place_ending(place).lower()
+    if not ending:
+        return None
+    by_name = {name.lower(): code for code, name in country_names.items()}
+    code = by_name.get(ending) or PLACE_COUNTRY_ALIASES.get(ending)
+    if code and code in country_names:
+        return code, country_names[code]
+    return None
 
 
 def search_tv(title, year, api_key):

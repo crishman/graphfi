@@ -164,12 +164,15 @@ def genre_averages():
 
 
 def country_table():
-    """Every country with its films, rated films, their average and its
-    series, most films first. Films and series are counted in two queries:
+    """Every production country with its films, rated films, their average
+    and its series, most films first. Films and series are counted in two queries:
     joining both into one would multiply the rows the average is taken
     over."""
     series_counts = dict(
         Country.objects.annotate(n=Count("series", distinct=True)).values_list("pk", "n")
+    )
+    born_counts = dict(
+        Country.objects.annotate(n=Count("people_born", distinct=True)).values_list("pk", "n")
     )
     rows = Country.objects.annotate(
         film_count=Count("films", distinct=True),
@@ -181,6 +184,9 @@ def country_table():
          "film_count": c.film_count, "rated_count": c.rated_count, "avg": c.avg,
          "series_count": series_counts.get(c.pk, 0)}
         for c in rows
+        # A country that is only somebody's birthplace is no production
+        # country; one typed in by hand and still unused stays listed.
+        if c.film_count or series_counts.get(c.pk) or not born_counts.get(c.pk)
     ]
 
 
