@@ -66,6 +66,22 @@ class StatsTests(TestCase):
         Film.objects.all().delete()
         self.assertEqual(stats.rail_years(), [])
 
+    def test_year_counts_include_unrated_and_gaps(self):
+        years = stats.year_counts()
+        self.assertEqual(len(years), 12)  # 1920..1931 inclusive
+        # Way Down East is unrated: it counts, but not toward the average.
+        self.assertEqual(years[0], {"year": 1920, "total": 3, "rated": 2, "avg": 7.5})
+        self.assertEqual(years[2], {"year": 1922, "total": 0, "rated": 0, "avg": None})
+
+    def test_year_counts_range_follows_unrated_films_too(self):
+        Film.objects.create(title="Unrated Late", year=1935)
+        last = stats.year_counts()[-1]
+        self.assertEqual(last, {"year": 1935, "total": 1, "rated": 0, "avg": None})
+
+    def test_year_counts_empty(self):
+        Film.objects.all().delete()
+        self.assertEqual(stats.year_counts(), [])
+
     def test_scatter_by_year(self):
         data = stats.ratings_scatter()
         self.assertEqual(len(data["points"]), 5)

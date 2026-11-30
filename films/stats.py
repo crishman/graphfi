@@ -113,6 +113,32 @@ def rail_years():
     ]
 
 
+def _year_counts(qs):
+    """One entry per year from the first to the last, gaps included:
+    how many entries the year has, how many of them are rated, and the
+    average over the rated ones. Unlike the rail, unrated entries count —
+    this picture is about what is logged, not what is judged."""
+    per_year = {
+        row["year"]: row
+        for row in qs.filter(year__isnull=False)
+        .values("year")
+        .annotate(total=Count("id"), rated=Count("rating"), avg=Avg("rating"))
+    }
+    if not per_year:
+        return []
+    first, last = min(per_year), max(per_year)
+    empty = {"total": 0, "rated": 0, "avg": None}
+    return [
+        {"year": year, **{k: per_year.get(year, empty)[k] for k in empty}}
+        for year in range(first, last + 1)
+    ]
+
+
+def year_counts():
+    """Films per release year, rated or not."""
+    return _year_counts(Film.objects.all())
+
+
 def ratings_scatter(axis="year"):
     """Points for the rating scatter.
 
@@ -518,6 +544,11 @@ def series_rail_years():
          "avg": per_year[year]["avg"] if year in per_year else None}
         for year in range(first, last + 1)
     ]
+
+
+def series_year_counts():
+    """Seasons per air year, rated or not."""
+    return _year_counts(Season.objects.all())
 
 
 def series_scatter(axis="year"):

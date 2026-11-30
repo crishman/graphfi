@@ -28,6 +28,21 @@ class ViewTests(TestCase):
     def test_profile_axis_toggle(self):
         response = self.client.get("/?axis=watched")
         self.assertContains(response, "switch to release year")
+        self.assertContains(response, 'href="?axis=count"')
+
+    def test_profile_count_axis(self):
+        response = self.client.get("/?axis=count")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "films per year</strong>")
+        self.assertContains(response, "switch to ratings by release year")
+        self.assertContains(response, "switch to watch date")
+        self.assertContains(response, "1920 — 1 film, 1 rated, avg 7.0")
+        self.assertContains(response, "1929 — 1 film, none rated yet")   # unrated still counts
+
+    def test_profile_unknown_axis_falls_back_to_release_year(self):
+        response = self.client.get("/?axis=bogus")
+        self.assertContains(response, "switch to watch date")
+        self.assertContains(response, "switch to films per year")
 
     def test_film_list_and_filters(self):
         self.assertContains(self.client.get("/films/"), "The Kid")
@@ -143,7 +158,7 @@ class ViewTests(TestCase):
         Credit.objects.all().delete()
         Person.objects.all().delete()
         Film.objects.all().delete()
-        for url in ("/", "/?axis=watched", "/films/", "/people/", "/add/"):
+        for url in ("/", "/?axis=watched", "/?axis=count", "/films/", "/people/", "/add/"):
             self.assertEqual(self.client.get(url).status_code, 200, url)
 
 

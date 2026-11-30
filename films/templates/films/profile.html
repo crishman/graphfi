@@ -38,11 +38,18 @@
 <section class="panel">
   <h2>Ratings</h2>
   <p class="hint">
-    X axis:
-    {% if axis == "year" %}
-      <strong>{% if kind == "series" %}air year{% else %}release year{% endif %}</strong> · <a href="?axis=watched{% if kind == "series" %}&amp;kind=series{% endif %}">switch to watch date</a>
+    {% if axis == "count" %}
+      X axis: <strong>{% if kind == "series" %}air year{% else %}release year{% endif %}</strong>, Y axis: <strong>{% if kind == "series" %}seasons{% else %}films{% endif %} per year</strong> — rated ones in the colour of the year's average, unrated ones in grey
+      · <a href="?axis=year{% if kind == "series" %}&amp;kind=series{% endif %}">switch to ratings by {% if kind == "series" %}air year{% else %}release year{% endif %}</a>
+      · <a href="?axis=watched{% if kind == "series" %}&amp;kind=series{% endif %}">switch to watch date</a>
     {% else %}
-      <strong>watch date</strong> · <a href="?axis=year{% if kind == "series" %}&amp;kind=series{% endif %}">switch to {% if kind == "series" %}air year{% else %}release year{% endif %}</a>
+      X axis:
+      {% if axis == "year" %}
+        <strong>{% if kind == "series" %}air year{% else %}release year{% endif %}</strong> · <a href="?axis=watched{% if kind == "series" %}&amp;kind=series{% endif %}">switch to watch date</a>
+      {% else %}
+        <strong>watch date</strong> · <a href="?axis=year{% if kind == "series" %}&amp;kind=series{% endif %}">switch to {% if kind == "series" %}air year{% else %}release year{% endif %}</a>
+      {% endif %}
+      · <a href="?axis=count{% if kind == "series" %}&amp;kind=series{% endif %}">switch to {% if kind == "series" %}seasons{% else %}films{% endif %} per year</a>
     {% endif %}
   </p>
   <div class="scroll-x">{{ scatter }}</div>

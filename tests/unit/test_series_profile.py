@@ -70,6 +70,17 @@ class SeriesProfileTests(TestCase):
         self.assertContains(response, "Lucille Ball")
         self.assertNotContains(response, "The Kid")
         self.assertContains(response, "axis=watched&amp;kind=series")
+        self.assertContains(response, "axis=count&amp;kind=series")
+
+    def test_series_count_axis_counts_seasons_per_air_year(self):
+        response = self.client.get("/?kind=series&axis=count")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "seasons per year</strong>")
+        self.assertContains(response, "switch to ratings by air year")
+        self.assertContains(response, "1990 — 2 seasons, 2 rated, avg 8.0")
+        self.assertContains(response, "1952 — 1 season, none rated yet")
+        self.assertContains(response, "/series/?year=1952")
+        self.assertNotContains(response, "The Kid")
 
     def test_film_profile_ignores_series(self):
         response = self.client.get("/")

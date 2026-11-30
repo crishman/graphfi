@@ -198,6 +198,85 @@ def scatter_svg(data, url_pattern="/film/{pk}/"):
     return _svg(width, height, "".join(parts))
 
 
+def _count_step(peak, max_ticks=6):
+    """A 1-2-5 gridline step that gives no more than max_ticks lines."""
+    magnitude = 1
+    while True:
+        for base in (1, 2, 5):
+            step = base * magnitude
+            if peak / step <= max_ticks:
+                return step
+        magnitude *= 10
+
+
+def year_counts_svg(years, url_pattern="/films/?year={year}", unit=("film", "films")):
+    """Entries per year: X is the year, Y is how many. The rated part of a
+    bar sits at the bottom in the colour of the year's average, the unrated
+    rest is stacked on top in grey. A bar opens the year's list."""
+    if not years:
+        return _placeholder(f"No {unit[1]} yet — the counts will appear here.")
+
+    width, height = 960, 300
+    ml, mr, mt, mb = 40, 16, 18, 34
+    plot_w, plot_h = width - ml - mr, height - mt - mb
+    peak = max(y["total"] for y in years)
+    step = _count_step(peak)
+    top = -(-peak // step) * step   # peak rounded up to a whole step
+    slot = plot_w / len(years)
+    bar_w = max(slot * 0.72, 1.5)
+
+    def py(value):
+        return mt + plot_h - value / top * plot_h
+
+    parts = []
+    for value in range(0, top + 1, step):
+        y = py(value)
+        parts.append(
+            f"<line x1='{ml}' y1='{y:.1f}' x2='{width - mr}' y2='{y:.1f}' "
+            f"stroke='{RULE}' stroke-width='{1.5 if value == 0 else 0.5}'/>"
+            f"<text x='{ml - 8}' y='{y:.1f}' fill='{MUTED}' font-size='11' "
+            f"text-anchor='end' dominant-baseline='central' {MONO}>{value}</text>"
+        )
+
+    label_every = 10 if len(years) <= 120 else 20
+    for i, entry in enumerate(years):
+        year, total, rated, avg = entry["year"], entry["total"], entry["rated"], entry["avg"]
+        cx = ml + (i + 0.5) * slot
+        if year % label_every == 0:
+            parts.append(
+                f"<text x='{cx:.1f}' y='{height - mb + 16}' fill='{MUTED}' font-size='11' "
+                f"text-anchor='middle' {MONO}>{year}</text>"
+            )
+        if not total:
+            continue
+        x = cx - bar_w / 2
+        noun = unit[0] if total == 1 else unit[1]
+        tip = f"{year} — {total} {noun}"
+        tip += f", {rated} rated, avg {avg:.1f}" if rated else ", none rated yet"
+        bars = []
+        if rated:
+            bars.append(
+                f"<rect x='{x:.1f}' y='{py(rated):.1f}' width='{bar_w:.1f}' "
+                f"height='{rated / top * plot_h:.1f}' fill='{rating_color(avg)}'/>"
+            )
+        if total > rated:
+            bars.append(
+                f"<rect x='{x:.1f}' y='{py(total):.1f}' width='{bar_w:.1f}' "
+                f"height='{(total - rated) / top * plot_h:.1f}' fill='{MUTED}' "
+                f"fill-opacity='0.35'/>"
+            )
+        href = html.escape(url_pattern.format(year=year))
+        parts.append(
+            f"<a href='{href}'><g><title>{html.escape(tip)}</title>{''.join(bars)}</g></a>"
+        )
+        if slot >= 13:
+            parts.append(
+                f"<text x='{cx:.1f}' y='{py(total) - 4:.1f}' fill='{TEXT}' font-size='10' "
+                f"text-anchor='middle' {MONO}>{total}</text>"
+            )
+    return _svg(width, height, "".join(parts))
+
+
 def genre_bars_svg(rows, url_pattern="/films/?genre={slug}"):
     """Horizontal bars: length and colour are the genre average, the film
     count sits to the right."""

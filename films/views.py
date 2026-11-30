@@ -25,8 +25,13 @@ SORTS = {
 SEASON_UNIT = ("season", "seasons")
 
 
+AXES = ("year", "watched", "count")
+
+
 def profile(request):
-    axis = "watched" if request.GET.get("axis") == "watched" else "year"
+    axis = request.GET.get("axis")
+    if axis not in AXES:
+        axis = "year"
     if request.GET.get("kind") == "series":
         return _series_profile(request, axis)
     # The profile carries the survey's spine — features — for the sliced
@@ -41,7 +46,10 @@ def profile(request):
     context = {
         "overview": stats.overview(),
         "rail": mark_safe(charts.rail_svg(stats.rail_years())),
-        "scatter": mark_safe(charts.scatter_svg(stats.ratings_scatter(axis))),
+        "scatter": mark_safe(
+            charts.year_counts_svg(stats.year_counts()) if axis == "count"
+            else charts.scatter_svg(stats.ratings_scatter(axis))
+        ),
         "axis": axis,
         "histogram": mark_safe(charts.histogram_svg(stats.rating_histogram())),
         "genre_bars": mark_safe(charts.genre_bars_svg(stats.genre_averages())),
@@ -60,8 +68,12 @@ def _series_profile(request, axis):
         "overview": stats.series_overview(),
         "rail": mark_safe(charts.rail_svg(stats.series_rail_years(),
                                           url_pattern="/series/?year={year}", unit=SEASON_UNIT)),
-        "scatter": mark_safe(charts.scatter_svg(stats.series_scatter(axis),
-                                                url_pattern="/series/{pk}/")),
+        "scatter": mark_safe(
+            charts.year_counts_svg(stats.series_year_counts(),
+                                   url_pattern="/series/?year={year}", unit=SEASON_UNIT)
+            if axis == "count"
+            else charts.scatter_svg(stats.series_scatter(axis), url_pattern="/series/{pk}/")
+        ),
         "axis": axis,
         "histogram": mark_safe(charts.histogram_svg(stats.series_rating_histogram(), unit=SEASON_UNIT)),
         "genre_bars": mark_safe(charts.genre_bars_svg(stats.series_genre_averages(),
