@@ -60,12 +60,12 @@ def _placeholder(message, width=640, height=90):
     return _svg(width, height, body, css_class="chart chart-empty")
 
 
-def rail_svg(years, url_pattern="/films/?year={year}"):
+def rail_svg(years, url_pattern="/films/?year={year}", unit=("film", "films")):
     """The film strip: one frame per release year, empty years included.
     This is the signature picture of progress — everything else on the
     profile is secondary."""
     if not years:
-        return _placeholder("No rated films yet — the strip will appear here.")
+        return _placeholder(f"No rated {unit[1]} yet — the strip will appear here.")
 
     frame_w, frame_h, gap = 16, 26, 5
     pad = 8
@@ -88,7 +88,7 @@ def rail_svg(years, url_pattern="/films/?year={year}"):
         if avg is None:
             tip = f"{year} — nothing yet"
         else:
-            films = "film" if count == 1 else "films"
+            films = unit[0] if count == 1 else unit[1]
             tip = f"{year} — {count} {films}, avg {avg:.1f}"
         href = html.escape(url_pattern.format(year=year))
         parts.append(
@@ -198,6 +198,85 @@ def scatter_svg(data, url_pattern="/film/{pk}/"):
     return _svg(width, height, "".join(parts))
 
 
+def _count_step(peak, max_ticks=6):
+    """A 1-2-5 gridline step that gives no more than max_ticks lines."""
+    magnitude = 1
+    while True:
+        for base in (1, 2, 5):
+            step = base * magnitude
+            if peak / step <= max_ticks:
+                return step
+        magnitude *= 10
+
+
+def year_counts_svg(years, url_pattern="/films/?year={year}", unit=("film", "films")):
+    """Entries per year: X is the year, Y is how many. The rated part of a
+    bar sits at the bottom in the colour of the year's average, the unrated
+    rest is stacked on top in grey. A bar opens the year's list."""
+    if not years:
+        return _placeholder(f"No {unit[1]} yet — the counts will appear here.")
+
+    width, height = 960, 300
+    ml, mr, mt, mb = 40, 16, 18, 34
+    plot_w, plot_h = width - ml - mr, height - mt - mb
+    peak = max(y["total"] for y in years)
+    step = _count_step(peak)
+    top = -(-peak // step) * step   # peak rounded up to a whole step
+    slot = plot_w / len(years)
+    bar_w = max(slot * 0.72, 1.5)
+
+    def py(value):
+        return mt + plot_h - value / top * plot_h
+
+    parts = []
+    for value in range(0, top + 1, step):
+        y = py(value)
+        parts.append(
+            f"<line x1='{ml}' y1='{y:.1f}' x2='{width - mr}' y2='{y:.1f}' "
+            f"stroke='{RULE}' stroke-width='{1.5 if value == 0 else 0.5}'/>"
+            f"<text x='{ml - 8}' y='{y:.1f}' fill='{MUTED}' font-size='11' "
+            f"text-anchor='end' dominant-baseline='central' {MONO}>{value}</text>"
+        )
+
+    label_every = 10 if len(years) <= 120 else 20
+    for i, entry in enumerate(years):
+        year, total, rated, avg = entry["year"], entry["total"], entry["rated"], entry["avg"]
+        cx = ml + (i + 0.5) * slot
+        if year % label_every == 0:
+            parts.append(
+                f"<text x='{cx:.1f}' y='{height - mb + 16}' fill='{MUTED}' font-size='11' "
+                f"text-anchor='middle' {MONO}>{year}</text>"
+            )
+        if not total:
+            continue
+        x = cx - bar_w / 2
+        noun = unit[0] if total == 1 else unit[1]
+        tip = f"{year} — {total} {noun}"
+        tip += f", {rated} rated, avg {avg:.1f}" if rated else ", none rated yet"
+        bars = []
+        if rated:
+            bars.append(
+                f"<rect x='{x:.1f}' y='{py(rated):.1f}' width='{bar_w:.1f}' "
+                f"height='{rated / top * plot_h:.1f}' fill='{rating_color(avg)}'/>"
+            )
+        if total > rated:
+            bars.append(
+                f"<rect x='{x:.1f}' y='{py(total):.1f}' width='{bar_w:.1f}' "
+                f"height='{(total - rated) / top * plot_h:.1f}' fill='{MUTED}' "
+                f"fill-opacity='0.35'/>"
+            )
+        href = html.escape(url_pattern.format(year=year))
+        parts.append(
+            f"<a href='{href}'><g><title>{html.escape(tip)}</title>{''.join(bars)}</g></a>"
+        )
+        if slot >= 13:
+            parts.append(
+                f"<text x='{cx:.1f}' y='{py(total) - 4:.1f}' fill='{TEXT}' font-size='10' "
+                f"text-anchor='middle' {MONO}>{total}</text>"
+            )
+    return _svg(width, height, "".join(parts))
+
+
 def genre_bars_svg(rows, url_pattern="/films/?genre={slug}"):
     """Horizontal bars: length and colour are the genre average, the film
     count sits to the right."""
@@ -230,11 +309,12 @@ def genre_bars_svg(rows, url_pattern="/films/?genre={slug}"):
     return _svg(width, height, "".join(parts))
 
 
-def heatmap_svg(matrix, url_pattern="/films/?genre={slug}&decade={decade}"):
+def heatmap_svg(matrix, url_pattern="/films/?genre={slug}&decade={decade}",
+                unit=("film", "films")):
     """Genre x decade matrix: each cell is the average rating, shown as
     colour and number. Genres are sorted by total film count."""
     if not matrix["rows"]:
-        return _placeholder("The genre x decade matrix needs rated films.")
+        return _placeholder(f"The genre x decade matrix needs rated {unit[1]}.")
 
     cell_w, cell_h, gap = 46, 27, 3
     label_w, header_h = 150, 24
@@ -262,7 +342,7 @@ def heatmap_svg(matrix, url_pattern="/films/?genre={slug}&decade={decade}"):
                     f"fill='{EMPTY_FRAME}'/>"
                 )
                 continue
-            films = "film" if cell["count"] == 1 else "films"
+            films = unit[0] if cell["count"] == 1 else unit[1]
             tip = (
                 f"{row['label']}, {cell['decade']}s — avg {cell['avg']:.1f} "
                 f"over {cell['count']} {films}"
@@ -284,7 +364,7 @@ def heatmap_svg(matrix, url_pattern="/films/?genre={slug}&decade={decade}"):
     return _svg(width, height, "".join(parts))
 
 
-def histogram_svg(bins):
+def histogram_svg(bins, unit=("film", "films")):
     """Distribution of 1–10 ratings."""
     if not any(b["count"] for b in bins):
         return _placeholder("No ratings yet — the histogram will appear here.")
@@ -303,7 +383,7 @@ def histogram_svg(bins):
         x = ml + i * (bar_w + gap)
         bar_h = b["count"] / peak * plot_h if b["count"] else 0
         y = mt + plot_h - bar_h
-        films = "film" if b["count"] == 1 else "films"
+        films = unit[0] if b["count"] == 1 else unit[1]
         parts.append(
             f"<rect x='{x}' y='{y:.1f}' width='{bar_w}' height='{max(bar_h, 1):.1f}' "
             f"rx='2' fill='{rating_color(b['rating']) if b['count'] else EMPTY_FRAME}'>"

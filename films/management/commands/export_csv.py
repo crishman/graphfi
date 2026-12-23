@@ -9,6 +9,9 @@ COLUMNS = [
     "genres", "country", "runtime", "tmdb_id", "imdb_id", "wikidata_id",
     "poster_url", "note",
 ]
+# The "country" column keeps its old name, so older exports still import;
+# several countries are joined with "; " because a name may hold a comma.
+COUNTRY_SEPARATOR = "; "
 
 
 class Command(BaseCommand):
@@ -18,7 +21,7 @@ class Command(BaseCommand):
         parser.add_argument("--out", required=True, help="Output file path.")
 
     def handle(self, *args, **options):
-        films = Film.objects.all().prefetch_related("genres").order_by("year", "title")
+        films = Film.objects.all().prefetch_related("genres", "countries").order_by("year", "title")
         with open(options["out"], "w", newline="", encoding="utf-8") as fh:
             writer = csv.writer(fh)
             writer.writerow(COLUMNS)
@@ -31,7 +34,7 @@ class Command(BaseCommand):
                     film.rating if film.rating is not None else "",
                     film.watched_at.isoformat() if film.watched_at else "",
                     ",".join(g.slug for g in film.genres.all()),
-                    film.country,
+                    COUNTRY_SEPARATOR.join(c.name for c in film.countries.all()),
                     film.runtime if film.runtime is not None else "",
                     film.tmdb_id if film.tmdb_id is not None else "",
                     film.imdb_id,

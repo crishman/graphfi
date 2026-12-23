@@ -5,7 +5,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from films.genres import GENRE_SLUGS, MAX_GENRES_PER_FILM
-from films.models import Film, Genre
+from films.models import Country, Film, Genre
 
 # Present columns are authoritative (an empty cell clears the field);
 # absent columns are left untouched. Credits do not travel through CSV.
@@ -93,7 +93,7 @@ class Command(BaseCommand):
             film.title = title
             film.year = year
 
-        for attr in ("original_title", "country", "imdb_id", "wikidata_id", "poster_url", "note"):
+        for attr in ("original_title", "imdb_id", "wikidata_id", "poster_url", "note"):
             if attr in row and row[attr] is not None:
                 setattr(film, attr, row[attr].strip())
 
@@ -141,6 +141,12 @@ class Command(BaseCommand):
             if len(slugs) > MAX_GENRES_PER_FILM:
                 raise ValueError(f"No more than {MAX_GENRES_PER_FILM} genres.")
             film.genres.set([genre_map[s] for s in slugs])
+
+        # "country" holds one or more names separated by ";" — a name may
+        # contain a comma. Unknown names become new countries.
+        if "country" in row and row["country"] is not None:
+            names = [n.strip() for n in row["country"].split(";") if n.strip()]
+            film.countries.set([Country.lookup(n) for n in names])
         return film, was_created
 
     def match(self, row, title, year):

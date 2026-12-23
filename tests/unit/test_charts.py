@@ -108,6 +108,51 @@ class ScatterSvgTests(SimpleTestCase):
         self.assertNotEqual(xs[0], xs[1])
 
 
+class YearCountsSvgTests(SimpleTestCase):
+    def years(self):
+        return [
+            {"year": 1920, "total": 3, "rated": 2, "avg": 7.5},
+            {"year": 1921, "total": 0, "rated": 0, "avg": None},
+            {"year": 1922, "total": 1, "rated": 0, "avg": None},
+        ]
+
+    def test_empty_returns_placeholder(self):
+        svg = charts.year_counts_svg([])
+        self.assertIn("chart-empty", svg)
+        self.assertTrue(well_formed(svg))
+
+    def test_one_link_per_year_with_entries(self):
+        svg = charts.year_counts_svg(self.years())
+        self.assertTrue(well_formed(svg))
+        self.assertEqual(svg.count("/films/?year="), 2)   # the empty year has no bar
+        self.assertNotIn("/films/?year=1921", svg)
+
+    def test_rated_part_coloured_unrated_part_grey(self):
+        svg = charts.year_counts_svg(self.years())
+        self.assertIn("1920 — 3 films, 2 rated, avg 7.5", svg)
+        self.assertIn("1922 — 1 film, none rated yet", svg)
+        self.assertIn(charts.rating_color(7.5), svg)
+        self.assertEqual(svg.count("fill-opacity='0.35'"), 2)   # 1920's one, 1922's one
+
+    def test_stacked_heights_add_up_to_the_total(self):
+        svg = charts.year_counts_svg(self.years())
+        heights = [float(h) for h in re.findall(r"<rect [^>]*height='([\d.]+)'", svg)]
+        rated, unrated, lone = heights
+        self.assertAlmostEqual(rated, 2 * lone, delta=0.2)
+        self.assertAlmostEqual(unrated, lone, delta=0.2)
+
+    def test_series_unit_and_links(self):
+        years = [{"year": 1990, "total": 1, "rated": 1, "avg": 9.0}]
+        svg = charts.year_counts_svg(years, url_pattern="/series/?year={year}",
+                                     unit=("season", "seasons"))
+        self.assertIn("/series/?year=1990", svg)
+        self.assertIn("1990 — 1 season, 1 rated, avg 9.0", svg)
+
+    def test_count_step_is_one_two_five(self):
+        steps = {peak: charts._count_step(peak) for peak in (1, 3, 6, 7, 12, 13, 31, 60, 61)}
+        self.assertEqual(steps, {1: 1, 3: 1, 6: 1, 7: 2, 12: 2, 13: 5, 31: 10, 60: 10, 61: 20})
+
+
 class GenreBarsSvgTests(SimpleTestCase):
     def test_empty_returns_placeholder(self):
         self.assertIn("chart-empty", charts.genre_bars_svg([]))

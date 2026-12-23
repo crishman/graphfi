@@ -25,7 +25,10 @@
       {% endif %}
       {% if film.watched_at %}<dt>Watched</dt><dd class="num">{{ film.watched_at|date:"Y-m-d" }}</dd>{% endif %}
       {% if film.runtime %}<dt>Runtime</dt><dd class="num">{{ film.runtime }} min</dd>{% endif %}
-      {% if film.country %}<dt>Country</dt><dd>{{ film.country }}</dd>{% endif %}
+      {% with countries=film.countries.all %}{% if countries %}
+      <dt>{% if countries|length > 1 %}Countries{% else %}Country{% endif %}</dt>
+      <dd>{% for c in countries %}<a href="/films/?country={{ c.pk }}">{{ c.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</dd>
+      {% endif %}{% endwith %}
       {% if film.genres.all %}
       <dt>Genres</dt>
       <dd>{% for g in film.genres.all %}<a href="/films/?genre={{ g.slug }}">{{ g.label }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</dd>

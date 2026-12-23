@@ -2,7 +2,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from films import resolver
-from films.models import Credit, Film, Genre, Person
+from films.models import Country, Credit, Film, Genre, Person
 
 
 class Command(BaseCommand):
@@ -46,6 +46,16 @@ class Command(BaseCommand):
     # -- one film ---------------------------------------------------------
 
     def resolve_film(self, film, api_key, auto):
+        if film.tmdb_id is not None:
+            # Already linked (--force or --id): refresh from the stored id.
+            # Searching again could pick another candidate and silently
+            # relink the film to a different TMDB entry.
+            data = resolver.fetch_movie(film.tmdb_id, api_key)
+            self.apply_film(film, data)
+            self.apply_wikidata(film)
+            self.stdout.write(f"{film}: refreshed (tmdb {film.tmdb_id}).")
+            return True
+
         candidates = resolver.search_movie(film.title, film.year, api_key)
         if not candidates and film.original_title:
             candidates = resolver.search_movie(film.original_title, film.year, api_key)
@@ -99,12 +109,13 @@ class Command(BaseCommand):
         """Fill empty fields only; the resolver never wins over the owner's
         own edits."""
         film.tmdb_id = data.tmdb_id
-        for attr in ("original_title", "imdb_id", "poster_url", "country"):
+        for attr in ("original_title", "imdb_id", "poster_url"):
             if not getattr(film, attr) and getattr(data, attr):
                 setattr(film, attr, getattr(data, attr))
         if film.runtime is None and data.runtime:
             film.runtime = data.runtime
         film.save()
+        Country.fill(film, data.countries)
 
         if not film.genres.exists() and data.genre_slugs:
             film.genres.set(Genre.objects.filter(slug__in=data.genre_slugs))
@@ -152,11 +163,12 @@ class Command(BaseCommand):
                 tmdb_id=data.tmdb_id,
                 wikidata_id=data.wikidata_id,
                 photo_url=data.photo_url,
+                gender=data.gender,
             )
         if person.tmdb_id is None and data.tmdb_id:
             if not Person.objects.filter(tmdb_id=data.tmdb_id).exclude(pk=person.pk).exists():
                 person.tmdb_id = data.tmdb_id
-        for attr in ("original_name", "wikidata_id", "photo_url"):
+        for attr in ("original_name", "wikidata_id", "photo_url", "gender"):
             if not getattr(person, attr) and getattr(data, attr):
                 setattr(person, attr, getattr(data, attr))
         person.save()
